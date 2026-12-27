@@ -1,8 +1,32 @@
 # ORBIT RESCUE — AI-Assisted Search & Rescue Route Planner
 
-A full-stack geospatial route-planning, disaster intelligence, and emergency operations simulation platform built with **React**, **Three.js**, **Leaflet / OpenStreetMap**, **FastAPI**, **SQLite / SQLAlchemy**, **PyOsmium / OSMnx**, and a custom **Risk-Aware A\* & Dijkstra Pathfinding Engine**.
+[![ORBIT RESCUE CI](https://github.com/shahidrazaraza77-stack/AI-ASSISTANCE-SEARCH-AND-RESCUE-ROUTE-PLANNER-/actions/workflows/ci.yml/badge.svg)](https://github.com/shahidrazaraza77-stack/AI-ASSISTANCE-SEARCH-AND-RESCUE-ROUTE-PLANNER-/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![Three.js](https://img.shields.io/badge/Three.js-WebGL_3D-000000?logo=threedotjs&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-blue.svg)
+
+A full-stack geospatial route-planning, disaster intelligence, and emergency operations simulation platform built with **React**, **Three.js**, **Leaflet / OpenStreetMap**, **FastAPI**, **PostgreSQL / SQLite**, **PyOsmium / OSMnx**, and a custom **Risk-Aware A\* & Dijkstra Pathfinding Engine**.
 
 > **Disclaimer:** This system is an academic, portfolio, and decision-support simulation tool. It does not replace professional emergency dispatch, provide live satellite imagery, guarantee real-world route safety, or automatically detect real-world road closures without verified external feeds.
+
+---
+
+## Live Services & Architecture
+
+- **Backend API (Render):** `https://orbit-rescue-api.onrender.com`
+- **API Docs (Swagger UI):** `https://orbit-rescue-api.onrender.com/docs`
+- **Health Check:** `https://orbit-rescue-api.onrender.com/health`
+
+```mermaid
+flowchart LR
+    Browser["Browser (React + Three.js + Leaflet)"] -->|HTTPS + CORS| Vercel["Vercel Frontend (Vite SPA)"]
+    Browser -->|HTTPS API Calls| Render["Render FastAPI Backend (Uvicorn)"]
+    Render -->|SQLAlchemy + psycopg| Postgres["Managed PostgreSQL / SQLite"]
+    Render -->|PyOsmium / GraphML| OSM["OSM PBF & Regional Graph Cache"]
+    Render -->|APScheduler / HTTPX| Feeds["Open-Meteo + Optional FIRMS/IMD/Bhuvan"]
+```
 
 ---
 

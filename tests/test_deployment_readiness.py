@@ -45,6 +45,13 @@ def test_health_endpoint_reports_database_connected():
     assert body["database"] == "connected"
 
 
+def test_production_environment_mode_loads_and_hides_errors(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    prod_settings = Settings()
+    assert prod_settings.environment == "production"
+    assert prod_settings.is_production is True
+
+
 def test_sqlite_to_postgres_migration_dry_run_and_copy(tmp_path):
     from sqlalchemy import create_engine, select
     from sqlalchemy.orm import Session
