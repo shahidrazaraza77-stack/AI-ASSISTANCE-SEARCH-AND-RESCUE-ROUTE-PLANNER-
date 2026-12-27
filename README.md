@@ -11,6 +11,12 @@ A full-stack geospatial route-planning, disaster intelligence, and emergency ope
 
 > **Disclaimer:** This system is an academic, portfolio, and decision-support simulation tool. It does not replace professional emergency dispatch, provide live satellite imagery, guarantee real-world route safety, or automatically detect real-world road closures without verified external feeds.
 
+<p align="center">
+  <img src="docs/images/orbit-globe.jpg" alt="ORBIT RESCUE 3D Earth & Glowing Satellite Orbits" width="760" />
+  <br />
+  <em>ORBIT RESCUE — Interactive Three.js 3D Earth with glowing orbital paths, satellite telemetry, and live geospatial markers</em>
+</p>
+
 ---
 
 ## Live Services & Architecture
