@@ -1,17 +1,37 @@
 services:
   - type: web
-    name: ai-rescue-route-planner-api
+    name: orbit-rescue-api
     runtime: python
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
     healthCheckPath: /health
     envVars:
       - key: ENVIRONMENT
         value: production
+      - key: LOG_LEVEL
+        value: INFO
       - key: DATABASE_URL
-        value: sqlite:///./sar_planner.db
+        fromDatabase:
+          name: orbit-rescue-db
+          property: connectionString
+      - key: CORS_ORIGINS
+        sync: false
+      - key: OSM_STORAGE_MODE
+        value: persistent_disk
       - key: ENABLE_SCHEDULER
         value: "true"
       - key: SYNC_INTERVAL_MINUTES
         value: "30"
+      - key: FIRMS_MAP_KEY
+        sync: false
+      - key: IMD_FEED_URL
+        sync: false
+      - key: BHUVAN_FEED_URL
+        sync: false
+
+databases:
+  - name: orbit-rescue-db
+    plan: free
+    databaseName: orbit_rescue
+    user: orbit_rescue_user

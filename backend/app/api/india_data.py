@@ -7,6 +7,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.config.settings import get_settings
 from app.database.session import get_db
 from app.road_network.india_region_manager import IndiaRegionManager
 from app.schemas.india_data import (
@@ -21,7 +22,11 @@ from app.services.road_routing_service import compare_road_routes, plan_road_rou
 
 router = APIRouter(prefix="/api/india-data", tags=["India PBF Road Network"])
 
-india_region_manager = IndiaRegionManager()
+_settings = get_settings()
+india_region_manager = IndiaRegionManager(
+    pbf_path=_settings.resolved_osm_pbf_path,
+    cache_dir=_settings.resolved_india_cache_dir,
+)
 
 
 def get_india_region_manager() -> IndiaRegionManager:

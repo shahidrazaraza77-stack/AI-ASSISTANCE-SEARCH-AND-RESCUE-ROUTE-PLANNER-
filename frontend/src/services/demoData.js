@@ -132,6 +132,7 @@ export const HAZARD_ZONE_TYPES = [
 ]
 
 export const DEFAULT_SETTINGS = {
+  theme: 'dark',
   mapStyle: 'standard',
   defaultZoom: 14,
   showHazardRadius: true,

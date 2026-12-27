@@ -20,7 +20,7 @@ import {
 } from './services/demoData.js'
 import { buildRoutingGrid, geoToGridCell } from './utils/geoGrid.js'
 
-export default function App() {
+export default function App({ theme = 'dark', onSetTheme, onToggleTheme }) {
   const [activePage, setActivePage] = useState('overview')
   const [teams, setTeams] = useState([])
   const [victims, setVictims] = useState([])
@@ -627,11 +627,15 @@ export default function App() {
       case 'settings':
         return (
           <Settings
-            settings={settings}
-            onUpdateSettings={(patch) =>
+            settings={{ ...settings, theme }}
+            onUpdateSettings={(patch) => {
+              if (patch.theme && onSetTheme) onSetTheme(patch.theme)
               setSettings((prev) => ({ ...prev, ...patch }))
-            }
-            onResetSettings={() => setSettings(DEFAULT_SETTINGS)}
+            }}
+            onResetSettings={() => {
+              if (onSetTheme) onSetTheme('dark')
+              setSettings(DEFAULT_SETTINGS)
+            }}
           />
         )
       default:
@@ -646,6 +650,8 @@ export default function App() {
       backendHealth={backendHealth}
       notifications={notifications}
       showDemoBanner={settings.showDemoBanner}
+      theme={theme}
+      onToggleTheme={onToggleTheme}
     >
       {apiError && (
         <div className="form-error" style={{ padding: '0.7rem 1rem', background: 'rgba(239,68,68,0.12)', borderRadius: '6px', border: '1px solid rgba(239,68,68,0.3)' }}>

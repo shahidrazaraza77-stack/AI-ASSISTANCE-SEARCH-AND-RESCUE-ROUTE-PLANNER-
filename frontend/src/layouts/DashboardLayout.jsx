@@ -8,6 +8,8 @@ export default function DashboardLayout({
   backendHealth,
   notifications,
   showDemoBanner,
+  theme = 'dark',
+  onToggleTheme,
   children,
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -36,6 +38,8 @@ export default function DashboardLayout({
           notifications={notifications}
           onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
           onNavigate={onNavigate}
+          theme={theme}
+          onToggleTheme={onToggleTheme}
         />
 
         <main className="page-content">

@@ -1,10 +1,12 @@
 """FastAPI application entry point for the AI-Assisted Search & Rescue Route Planner."""
 
 from contextlib import asynccontextmanager
+import logging
 
 from apscheduler.schedulers.background import BackgroundScheduler
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.disaster_data import router as disaster_data_router
 from app.api.hazard_events import router as hazard_events_router
@@ -20,13 +22,18 @@ from app.api.resources import (
 from app.api.road_network import router as road_network_router
 from app.api.routes import router as routes_router
 from app.config.settings import get_settings
-from app.database.database import SessionLocal, init_db
+from app.database.database import SessionLocal, check_db_connectivity, init_db
 from app.services.disaster_sync_service import (
     ensure_default_data_sources,
     run_disaster_sync,
 )
 
 settings = get_settings()
+logging.basicConfig(
+    level=getattr(logging, settings.log_level.upper(), logging.INFO),
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+logger = logging.getLogger("orbit_rescue")
 
 
 def _scheduled_sync_job() -> None:
@@ -102,6 +109,14 @@ app.include_router(hazards_router)
 app.include_router(missions_router)
 
 
+@app.exception_handler(Exception)
+async def global_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
+    """Prevent leaking stack traces or internal paths in production."""
+    logger.exception("Unhandled server exception: %s", exc)
+    detail = "Internal server error." if settings.is_production else str(exc)
+    return JSONResponse(status_code=500, content={"detail": detail})
+
+
 @app.get("/", tags=["System"])
 def read_root() -> dict[str, str]:
     """API welcome endpoint."""
@@ -114,9 +129,12 @@ def read_root() -> dict[str, str]:
 
 @app.get("/health", tags=["System"])
 def health_check() -> dict[str, str]:
-    """Health check endpoint for monitoring and deployment."""
+    """Health check endpoint verifying API and database connectivity."""
+    db_ok, db_detail = check_db_connectivity()
     return {
-        "status": "healthy",
+        "status": "healthy" if db_ok else "degraded",
+        "database": "connected" if db_ok else "error",
+        "database_detail": "ok" if db_ok else ("unavailable" if settings.is_production else db_detail),
         "service": settings.app_name,
         "environment": settings.environment,
         "version": settings.app_version,

@@ -28,6 +28,19 @@ export default function Settings({
           </h3>
           <div className="form-grid">
             <div className="form-field">
+              <label htmlFor="set-theme">Color Theme</label>
+              <select
+                id="set-theme"
+                className="select"
+                value={settings.theme || 'dark'}
+                onChange={(e) => onUpdateSettings({ theme: e.target.value })}
+              >
+                <option value="dark">Dark (Space Command)</option>
+                <option value="light">Light (Daylight Ops)</option>
+              </select>
+            </div>
+
+            <div className="form-field">
               <label htmlFor="set-map-style">Default Map Layer</label>
               <select
                 id="set-map-style"

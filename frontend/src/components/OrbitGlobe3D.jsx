@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { Crosshair, RotateCcw } from 'lucide-react'
+import { Crosshair, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
 
 function latLngToVector3(lat, lng, radius) {
   const phi = (90 - lat) * (Math.PI / 180)
@@ -13,7 +13,8 @@ function latLngToVector3(lat, lng, radius) {
 
 const INDIA_ROT_Y = -((78.9 + 90) * Math.PI) / 180
 const INDIA_ROT_X = (22.5 * Math.PI) / 180
-const DEFAULT_ZOOM = 2.85
+const DEFAULT_ZOOM = 2.99
+const HERO_INITIAL_ZOOM = 2.99
 
 export default function OrbitGlobe3D({
   teams = [],
@@ -21,13 +22,18 @@ export default function OrbitGlobe3D({
   hazards = [],
   hazardEvents = [],
   missions = [],
+  variant = 'dashboard',
 }) {
+  const isHero = variant === 'hero'
+  const minH = isHero ? '540px' : '420px'
   const mountRef = useRef(null)
   const [webglError, setWebglError] = useState(false)
   const [selectedMarker, setSelectedMarker] = useState(null)
   const controlsRef = useRef({
     focusIndia: () => {},
     resetView: () => {},
+    zoomIn: () => {},
+    zoomOut: () => {},
   })
 
   useEffect(() => {
@@ -51,9 +57,10 @@ export default function OrbitGlobe3D({
     container.innerHTML = ''
     container.appendChild(renderer.domElement)
 
+    const initialZoom = isHero ? HERO_INITIAL_ZOOM : DEFAULT_ZOOM
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100)
-    camera.position.set(0, 0.08, DEFAULT_ZOOM)
+    camera.position.set(0, 0.08, initialZoom)
 
     // Natural sunlight & subtle space fill
     const ambient = new THREE.AmbientLight(0x1e3a5f, 0.55)
@@ -102,6 +109,8 @@ export default function OrbitGlobe3D({
     const normalTex = texLoader.load('/textures/earth_normal_2048.jpg')
     const specularTex = texLoader.load('/textures/earth_specular_2048.jpg')
     const cloudsTex = texLoader.load('/textures/earth_clouds_1024.png')
+    const lightsTex = texLoader.load('/textures/earth_lights_2048.png')
+    lightsTex.colorSpace = THREE.SRGBColorSpace
 
     const earthGeo = new THREE.SphereGeometry(EARTH_R, 64, 64)
     const earthMat = new THREE.MeshPhongMaterial({
@@ -109,8 +118,11 @@ export default function OrbitGlobe3D({
       normalMap: normalTex,
       normalScale: new THREE.Vector2(0.85, 0.85),
       specularMap: specularTex,
-      specular: new THREE.Color(0x3b82f6),
-      shininess: 22,
+      specular: new THREE.Color(0x38bdf8),
+      shininess: 24,
+      emissiveMap: lightsTex,
+      emissive: new THREE.Color(0xffb347),
+      emissiveIntensity: 1.55,
     })
     const earthMesh = new THREE.Mesh(earthGeo, earthMat)
     earthGroup.add(earthMesh)
@@ -139,8 +151,8 @@ export default function OrbitGlobe3D({
       fragmentShader: `
         varying vec3 vNormal;
         void main() {
-          float intensity = pow(0.66 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 3.2);
-          gl_FragColor = vec4(0.22, 0.68, 0.98, 1.0) * intensity * 0.95;
+          float intensity = pow(0.69 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 2.8);
+          gl_FragColor = vec4(0.18, 0.76, 1.0, 1.0) * intensity * 1.32;
         }
       `,
       blending: THREE.AdditiveBlending,
@@ -209,56 +221,108 @@ export default function OrbitGlobe3D({
       }),
     )
 
-    // Subtle secondary orbital paths
-    const orbit1Geo = new THREE.TorusGeometry(1.36, 0.0025, 8, 96)
-    const orbit1Mat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.22,
-    })
-    const orbit1 = new THREE.Mesh(orbit1Geo, orbit1Mat)
-    orbit1.rotation.x = Math.PI / 2.5
-    orbit1.rotation.y = 0.35
-    scene.add(orbit1)
+    // Glowing multi-orbit rings (cyan + orange) with revolving energy pulse + 3D satellites
+    const orbitDisposables = []
+    const orbitShaders = []
+    const createOrbitRing = (radius, tube, colorHex, opacity, rotX, rotY, speed, phase) => {
+      const geo = new THREE.TorusGeometry(radius, tube, 10, 144)
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color(colorHex) },
+          uTime: { value: 0 },
+          uSpeed: { value: speed },
+          uPhase: { value: phase },
+          uBaseOpacity: { value: opacity * 0.5 },
+        },
+        vertexShader: `
+          varying vec3 vPos;
+          void main() {
+            vPos = position;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uTime;
+          uniform float uSpeed;
+          uniform float uPhase;
+          uniform float uBaseOpacity;
+          varying vec3 vPos;
+          void main() {
+            float angle = atan(vPos.y, vPos.x);
+            float head = uTime * uSpeed + uPhase;
+            float pulse = pow(max(0.0, cos(angle - head)), 7.0);
+            float alpha = clamp(uBaseOpacity + pulse * 0.85, 0.0, 1.0);
+            vec3 col = mix(uColor, vec3(1.0), pulse * 0.55);
+            gl_FragColor = vec4(col, alpha);
+          }
+        `,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+      orbitShaders.push(mat)
+      const ring = new THREE.Mesh(geo, mat)
+      ring.rotation.x = rotX
+      ring.rotation.y = rotY
+      scene.add(ring)
+      orbitDisposables.push(geo, mat)
+      return ring
+    }
 
-    const orbit2Geo = new THREE.TorusGeometry(1.48, 0.002, 8, 96)
-    const orbit2Mat = new THREE.MeshBasicMaterial({
-      color: 0x818cf8,
-      transparent: true,
-      opacity: 0.16,
-    })
-    const orbit2 = new THREE.Mesh(orbit2Geo, orbit2Mat)
-    orbit2.rotation.x = Math.PI / 3.1
-    orbit2.rotation.y = -0.55
-    scene.add(orbit2)
+    const orbit1 = createOrbitRing(1.34, 0.005, 0x22d3ee, 0.85, Math.PI / 2.45, 0.32, 1.0, 0.0)
+    const orbit2 = createOrbitRing(1.46, 0.0045, 0xff7b1c, 0.82, Math.PI / 3.05, -0.52, -0.78, 0.0)
+    const orbit3 = createOrbitRing(1.56, 0.0035, 0x38bdf8, 0.65, Math.PI / 2.1, -0.22, 0.62, 2.1)
+    const orbit4 = createOrbitRing(1.26, 0.003, 0xff9f43, 0.62, Math.PI / 3.6, 0.62, -0.92, 1.2)
 
-    const satGeo = new THREE.OctahedronGeometry(0.024, 0)
-    const sat1Mat = new THREE.MeshBasicMaterial({ color: 0x22d3ee })
-    const sat2Mat = new THREE.MeshBasicMaterial({ color: 0x818cf8 })
-    const sat1 = new THREE.Mesh(satGeo, sat1Mat)
-    const sat2 = new THREE.Mesh(satGeo, sat2Mat)
-    orbit1.add(sat1)
-    orbit2.add(sat2)
+    const satBodyGeo = new THREE.BoxGeometry(0.036, 0.024, 0.024)
+    const satWingGeo = new THREE.BoxGeometry(0.095, 0.004, 0.032)
+    const satBodyMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+    const satWingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    orbitDisposables.push(satBodyGeo, satWingGeo, satBodyMat, satWingMat)
+
+    const createSatellite = (parentRing) => {
+      const grp = new THREE.Group()
+      grp.add(new THREE.Mesh(satBodyGeo, satBodyMat))
+      const leftWing = new THREE.Mesh(satWingGeo, satWingMat)
+      leftWing.position.x = -0.068
+      const rightWing = new THREE.Mesh(satWingGeo, satWingMat)
+      rightWing.position.x = 0.068
+      grp.add(leftWing, rightWing)
+      parentRing.add(grp)
+      return grp
+    }
+
+    const sat1 = createSatellite(orbit1)
+    const sat2 = createSatellite(orbit2)
+    const sat3 = createSatellite(orbit3)
+    const sat4 = createSatellite(orbit4)
 
     // Camera & rotation state with smooth transitions
     let isDragging = false
     let dragDist = 0
     let prevX = 0
     let prevY = 0
-    let targetZoom = DEFAULT_ZOOM
+    let targetZoom = initialZoom
     let targetRotX = null
     let targetRotY = null
 
     controlsRef.current.focusIndia = () => {
       targetRotY = INDIA_ROT_Y
       targetRotX = INDIA_ROT_X
-      targetZoom = 2.35
+      targetZoom = 2.25
     }
     controlsRef.current.resetView = () => {
       targetRotY = INDIA_ROT_Y
       targetRotX = INDIA_ROT_X
-      targetZoom = DEFAULT_ZOOM
+      targetZoom = initialZoom
       setSelectedMarker(null)
+    }
+    controlsRef.current.zoomIn = () => {
+      targetZoom = Math.max(1.75, targetZoom - 0.25)
+    }
+    controlsRef.current.zoomOut = () => {
+      targetZoom = Math.min(4.6, targetZoom + 0.25)
     }
 
     const raycaster = new THREE.Raycaster()
@@ -304,7 +368,9 @@ export default function OrbitGlobe3D({
     dom.addEventListener('pointerdown', onPointerDown)
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
-    dom.addEventListener('wheel', onWheel, { passive: false })
+    if (!isHero) {
+      dom.addEventListener('wheel', onWheel, { passive: false })
+    }
 
     const resizeObserver = new ResizeObserver(() => {
       if (!container) return
@@ -342,13 +408,26 @@ export default function OrbitGlobe3D({
 
       if (!prefersReduced) {
         t += 0.01
+        orbitShaders.forEach((sh) => {
+          sh.uniforms.uTime.value = t
+        })
         cloudMesh.rotation.y += 0.00035
-        sat1.position.set(Math.cos(t) * 1.36, Math.sin(t) * 1.36, 0)
-        sat2.position.set(Math.cos(-t * 0.75) * 1.48, Math.sin(-t * 0.75) * 1.48, 0)
+        sat1.position.set(Math.cos(t) * 1.34, Math.sin(t) * 1.34, 0)
+        sat1.lookAt(0, 0, 0)
+        sat2.position.set(Math.cos(-t * 0.78) * 1.46, Math.sin(-t * 0.78) * 1.46, 0)
+        sat2.lookAt(0, 0, 0)
+        if (sat3) {
+          sat3.position.set(Math.cos(t * 0.62 + 2.1) * 1.56, Math.sin(t * 0.62 + 2.1) * 1.56, 0)
+          sat3.lookAt(0, 0, 0)
+        }
+        if (sat4) {
+          sat4.position.set(Math.cos(-t * 0.92 + 1.2) * 1.26, Math.sin(-t * 0.92 + 1.2) * 1.26, 0)
+          sat4.lookAt(0, 0, 0)
+        }
         stars.rotation.y += 0.00012
       } else {
-        sat1.position.set(1.36, 0, 0)
-        sat2.position.set(-1.48, 0, 0)
+        sat1.position.set(1.34, 0, 0)
+        sat2.position.set(-1.46, 0, 0)
       }
 
       renderer.render(scene, camera)
@@ -361,11 +440,14 @@ export default function OrbitGlobe3D({
       dom.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', onPointerUp)
-      dom.removeEventListener('wheel', onWheel)
+      if (!isHero) {
+        dom.removeEventListener('wheel', onWheel)
+      }
       surfaceTex.dispose()
       normalTex.dispose()
       specularTex.dispose()
       cloudsTex.dispose()
+      lightsTex.dispose()
       earthGeo.dispose()
       earthMat.dispose()
       cloudGeo.dispose()
@@ -374,13 +456,7 @@ export default function OrbitGlobe3D({
       atmoMat.dispose()
       markerGeo.dispose()
       markerMaterials.forEach((m) => m.dispose())
-      orbit1Geo.dispose()
-      orbit1Mat.dispose()
-      orbit2Geo.dispose()
-      orbit2Mat.dispose()
-      satGeo.dispose()
-      sat1Mat.dispose()
-      sat2Mat.dispose()
+      orbitDisposables.forEach((d) => d.dispose())
       starGeo.dispose()
       starMat.dispose()
       renderer.dispose()
@@ -399,23 +475,41 @@ export default function OrbitGlobe3D({
   }
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: '420px' }}>
+    <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: minH }}>
       <div
         ref={mountRef}
-        style={{ width: '100%', height: '100%', minHeight: '420px', cursor: 'grab' }}
+        style={{ width: '100%', height: '100%', minHeight: minH, cursor: 'grab' }}
         aria-label="Interactive Realistic 3D Earth Globe"
       />
 
       <div
         style={{
           position: 'absolute',
-          top: '3.1rem',
+          top: isHero ? '0.9rem' : '3.1rem',
           right: '1rem',
           display: 'flex',
           gap: '0.45rem',
           zIndex: 4,
         }}
       >
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => controlsRef.current.zoomIn()}
+          title="Zoom in Earth"
+          aria-label="Zoom in Earth"
+        >
+          <ZoomIn size={13} />
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => controlsRef.current.zoomOut()}
+          title="Zoom out Earth"
+          aria-label="Zoom out Earth"
+        >
+          <ZoomOut size={13} />
+        </button>
         <button
           type="button"
           className="btn btn-ghost btn-sm"

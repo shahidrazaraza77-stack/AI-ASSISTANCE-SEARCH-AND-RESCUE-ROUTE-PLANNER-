@@ -1257,3 +1257,76 @@ tr:hover td {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Light Theme (Daylight Ops) */
+[data-theme='light'] {
+  color-scheme: light;
+  --bg-space: #f1f5f9;
+  --bg-navy: #e2e8f0;
+  --bg-midnight: #ffffff;
+  --bg-sidebar: rgba(255, 255, 255, 0.96);
+  --surface-card: rgba(255, 255, 255, 0.94);
+  --surface-elevated: #ffffff;
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --border-strong: rgba(15, 23, 42, 0.24);
+
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+
+  --accent-cyan: #0284c7;
+  --accent-cyan-soft: rgba(2, 132, 199, 0.12);
+  --accent-blue: #2563eb;
+  --accent-blue-soft: rgba(37, 99, 235, 0.12);
+  --accent-indigo: #4f46e5;
+  --accent-indigo-soft: rgba(79, 70, 229, 0.12);
+  --accent-green: #15803d;
+  --accent-green-soft: rgba(21, 128, 61, 0.12);
+  --accent-orange: #b45309;
+  --accent-orange-soft: rgba(180, 83, 9, 0.12);
+  --accent-red: #dc2626;
+  --accent-red-soft: rgba(220, 38, 38, 0.12);
+
+  --shadow-card: 0 6px 20px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme='light'] .app-shell {
+  background:
+    radial-gradient(ellipse 80% 50% at 65% 0%, rgba(2, 132, 199, 0.08), transparent 60%),
+    var(--bg-space);
+}
+
+[data-theme='light'] .topbar,
+[data-theme='light'] .sidebar-op-bar,
+[data-theme='light'] .demo-banner,
+[data-theme='light'] .notice-box,
+[data-theme='light'] .tactical-empty,
+[data-theme='light'] .tactical-loading,
+[data-theme='light'] .input,
+[data-theme='light'] .select,
+[data-theme='light'] .topbar-search input,
+[data-theme='light'] .btn-ghost,
+[data-theme='light'] .mode-btn,
+[data-theme='light'] .mode-banner,
+[data-theme='light'] .notif-item,
+[data-theme='light'] .bar-track {
+  background: rgba(248, 250, 252, 0.96);
+}
+
+[data-theme='light'] .topbar-search input::placeholder {
+  color: #64748b;
+}
+
+[data-theme='light'] .nav-item:hover,
+[data-theme='light'] tr:hover td {
+  background: rgba(2, 132, 199, 0.06);
+}
+
+[data-theme='light'] .orbit-globe-card {
+  background: radial-gradient(circle at 50% 45%, #0a1834, #040814);
+}
+
+[data-theme='light'] .orbit-hud-pill {
+  background: rgba(8, 15, 31, 0.85);
+  color: #f1f5f9;
+}

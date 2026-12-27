@@ -1,32 +1,33 @@
-"""SQLite engine configuration and table initialization."""
+"""Database engine configuration (SQLite & PostgreSQL) and initialization."""
 
 from __future__ import annotations
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
 from app.config.settings import get_settings
 from app.database.base import Base
 
 settings = get_settings()
+db_url = settings.normalized_database_url
+is_sqlite = db_url.startswith("sqlite")
 
-connect_args = (
-    {"check_same_thread": False}
-    if settings.database_url.startswith("sqlite")
-    else {}
-)
+engine_kwargs = {"future": True}
+if is_sqlite:
+    engine_kwargs["connect_args"] = {"check_same_thread": False}
+else:
+    engine_kwargs["pool_pre_ping"] = True
+    engine_kwargs["pool_recycle"] = 300
+    engine_kwargs["pool_size"] = 5
+    engine_kwargs["max_overflow"] = 10
 
-engine = create_engine(
-    settings.database_url,
-    connect_args=connect_args,
-    future=True,
-)
+engine = create_engine(db_url, **engine_kwargs)
 
 
 @event.listens_for(engine, "connect")
 def _enable_sqlite_foreign_keys(dbapi_connection, _connection_record) -> None:
     """Enforce foreign-key constraints on every SQLite connection."""
-    if settings.database_url.startswith("sqlite"):
+    if is_sqlite:
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
@@ -40,9 +41,19 @@ SessionLocal = sessionmaker(
 )
 
 
+def check_db_connectivity() -> tuple[bool, str]:
+    """Run a lightweight SELECT 1 probe to verify database connectivity."""
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return True, "connected"
+    except Exception as exc:
+        return False, str(exc)
+
+
 def _apply_sqlite_migrations() -> None:
     """Safely add new columns to existing SQLite tables without dropping data."""
-    if not settings.database_url.startswith("sqlite"):
+    if not is_sqlite:
         return
 
     new_route_columns = {
@@ -79,7 +90,7 @@ def _apply_sqlite_migrations() -> None:
 
 
 def init_db() -> None:
-    """Import all ORM models, create tables, and apply safe column migrations."""
+    """Import all ORM models, create tables, and apply safe SQLite column migrations."""
     import app.models.disaster  # noqa: F401
     import app.models.resources  # noqa: F401
 

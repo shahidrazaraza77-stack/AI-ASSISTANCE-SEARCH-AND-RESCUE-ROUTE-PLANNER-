@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Clock, Menu, Radio, Satellite, Search } from 'lucide-react'
+import { Bell, Clock, Menu, Moon, Radio, Satellite, Search, Sun } from 'lucide-react'
 
 export default function Topbar({
   pageTitle,
@@ -8,6 +8,8 @@ export default function Topbar({
   notifications,
   onToggleSidebar,
   onNavigate,
+  theme = 'dark',
+  onToggleTheme,
 }) {
   const [now, setNow] = useState(() => new Date())
   const [showNotifs, setShowNotifs] = useState(false)
@@ -112,6 +114,18 @@ export default function Topbar({
           <Radio size={12} />
           <span>{isOnline ? 'API ONLINE' : 'API OFFLINE'}</span>
         </div>
+
+        {onToggleTheme && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            onClick={onToggleTheme}
+          >
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+        )}
 
         <div className="popover-anchor" ref={popoverRef}>
           <button
